@@ -12,6 +12,14 @@ local _startingMoney = 0
 local _lastMoney = 0
 local _goldSource = OTHER_SOURCE
 
+-- "Your share of the loot is %s." as a Lua pattern, built from the localized global string
+local SPLIT_PATTERN = "^" .. LOOT_MONEY_SPLIT:gsub("[%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"):gsub("%%s", ".+")
+-- PLAYER_MONEY arrives before the chat message; this is how long after it the message still applies
+local SPLIT_WINDOW = 1
+local _lastGainTime = 0
+local _lastGainAmount = 0
+local _lastGainWasOther = false
+
 
 function LettuceTrackerNS.Gold:Initialize()
     _startingMoney = GetMoney()
@@ -29,6 +37,7 @@ function LettuceTrackerNS.Gold:Initialize()
 
     LettuceTrackerNS:RegisterEvent("LOOT_OPENED", LettuceTrackerNS.Gold, LettuceTrackerNS.Gold.OnLootOpen)
     LettuceTrackerNS:RegisterEvent("LOOT_CLOSED", LettuceTrackerNS.Gold, LettuceTrackerNS.Gold.OnLootClosed)
+    LettuceTrackerNS:RegisterEvent("CHAT_MSG_MONEY", LettuceTrackerNS.Gold, LettuceTrackerNS.Gold.OnChatMoney)
 end
 
 function LettuceTrackerNS.Gold:ClearGoldSourceAfterDelay(source, delay)
@@ -73,6 +82,10 @@ function LettuceTrackerNS.Gold:OnPlayerMoney()
     local difference = currentMoney - _lastMoney
 
     if difference > 0 then
+        _lastGainTime = GetTime()
+        _lastGainAmount = difference
+        _lastGainWasOther = false
+
         if _goldSource == MAIL_SOURCE then
             LettuceTrackerNS.DB:AddGold("Mail", difference)
         elseif _goldSource == VENDOR_SOURCE then
@@ -82,11 +95,30 @@ function LettuceTrackerNS.Gold:OnPlayerMoney()
         elseif _goldSource == QUEST_SOURCE then
             LettuceTrackerNS.DB:AddGold("Quests", difference)
         else
+            _lastGainWasOther = true
             LettuceTrackerNS.DB:AddGold("Other", difference)
         end
     end
 
     _lastMoney = currentMoney
+end
+
+-- Party loot: the split share arrives without a loot window when someone else loots
+function LettuceTrackerNS.Gold:OnChatMoney(message)
+    if not LettuceTrackerCharacterDB.SettingsWindow.TrackGold then
+        return
+    end
+
+    -- Retail-based clients can hide chat text in dungeons/raids; it can't be parsed then
+    if LettuceTrackerNS.IsSecret(message) or not message:match(SPLIT_PATTERN) then
+        return
+    end
+
+    -- The money already arrived; fix it up if it was filed under Other
+    if _lastGainWasOther and GetTime() - _lastGainTime <= SPLIT_WINDOW then
+        LettuceTrackerNS.DB:MoveGold("Other", "Looted", _lastGainAmount)
+        _lastGainWasOther = false
+    end
 end
 
 function LettuceTrackerNS.Gold:OnMailShow()

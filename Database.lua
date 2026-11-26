@@ -189,6 +189,22 @@ function LettuceTrackerNS.DB:AddGold(source, amount)
     LettuceTrackerNS.GoldWindow:RefreshSource(source)
 end
 
+-- Reclassifies already-counted gold from one source to another; totals are unchanged
+function LettuceTrackerNS.DB:MoveGold(fromSource, toSource, amount)
+    if amount <= 0 then
+        return
+    end
+
+    for _, statTable in ipairs({ LettuceTrackerCharacterDB, LettuceTrackerDB, self.SessionDB }) do
+        local moved = math.min(amount, statTable.Gold[fromSource] or 0)
+        statTable.Gold[fromSource] = (statTable.Gold[fromSource] or 0) - moved
+        statTable.Gold[toSource] = (statTable.Gold[toSource] or 0) + moved
+    end
+
+    LettuceTrackerNS.GoldWindow:RefreshSource(fromSource)
+    LettuceTrackerNS.GoldWindow:RefreshSource(toSource)
+end
+
 function LettuceTrackerNS.DB:AddGoldToTable(statTable, source, amount)
     statTable.Gold.Total = (statTable.Gold.Total or 0) + amount
     statTable.Gold[source] = (statTable.Gold[source] or 0) + amount

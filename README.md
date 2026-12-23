@@ -1,7 +1,7 @@
 # LettuceTracker
 A World of Warcraft Classic addon for tracking stats related to gold, kills and items. Extremely lightweight and minimalist compared to other tracking addons.
 
-Supports TBC Anniversary, Classic Era and WoW Forever. On WoW Forever the game hides some combat information from addons, so a kill is only counted when the client reveals which enemy died.
+Supports TBC Anniversary, Classic Era and WoW Forever. On WoW Forever the game hides some combat information from addons, so kills where the client does not reveal which enemy died are counted together as `Unknown`.
 
 ## Installation
 ### Manual

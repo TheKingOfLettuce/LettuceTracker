@@ -3,6 +3,8 @@ local _, LettuceTrackerNS = ...
 LettuceTrackerNS.Kills = {}
 
 local UNKNOWN_NAME = "Unknown"
+local UNKNOWN_LOCATION = "???"
+local UNKNOWN_NPC_ID = 0
 
 -- [npcID] = name, only used on clients without the combat log (see OnPartyKill)
 local _npcNames = {}
@@ -133,24 +135,31 @@ function LettuceTrackerNS.Kills:OnPartyKill(attackerGUID, targetGUID)
         return
     end
 
-    -- The client hides the identity of some units; such a kill can't be attributed to an NPC
-    if LettuceTrackerNS.IsSecret(targetGUID) then
-        return
-    end
-
     if not LettuceTrackerCharacterDB.SettingsWindow.PartyKills then
         if LettuceTrackerNS.IsSecret(attackerGUID) then
-            return
-        end
+            -- Outside of a group the kill can only be ours, in a group there is no way to tell
+            if IsInGroup() then
+                return
+            end
+        else
+            local petGUID = UnitGUID("pet")
+            if LettuceTrackerNS.IsSecret(petGUID) then
+                petGUID = nil
+            end
 
-        local petGUID = UnitGUID("pet")
-        if LettuceTrackerNS.IsSecret(petGUID) then
-            petGUID = nil
+            if attackerGUID ~= LettuceTrackerNS.PlayerGUID and attackerGUID ~= petGUID then
+                return
+            end
         end
+    end
 
-        if attackerGUID ~= LettuceTrackerNS.PlayerGUID and attackerGUID ~= petGUID then
-            return
+    if LettuceTrackerNS.IsSecret(targetGUID) then
+        -- In PvP the hidden target could just as well be a player, which we never count
+        local _, instanceType = IsInInstance()
+        if instanceType ~= "pvp" and instanceType ~= "arena" then
+            LettuceTrackerNS.DB:AddKill(UNKNOWN_NPC_ID, UNKNOWN_NAME, UNKNOWN_LOCATION)
         end
+        return
     end
 
     local npcID = LettuceTrackerNS.GetNpcIdFromGuid(targetGUID)

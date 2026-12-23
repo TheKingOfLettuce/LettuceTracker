@@ -73,7 +73,6 @@ function LettuceTrackerNS.MainWindow:Create()
         saveKey = SAVE_KEY,
         title = "Lettuce Tracker",
         width = 200,
-        maxWidth = 600,
         contentHeight = DROPDOWN_HEIGHT + Widgets.GetStatRowsHeight(#ROWS) + Widgets.ROW_SPACING + BUTTON_HEIGHT,
     })
     _rows = Widgets.CreateStatRows(_frame, ROWS, DROPDOWN_HEIGHT)

@@ -27,7 +27,6 @@ function LettuceTrackerNS.GoldWindow:Create()
         saveKey = SAVE_KEY,
         title = "Lettuce Gold Stats",
         width = 200,
-        maxWidth = 600,
         contentHeight = Widgets.GetStatRowsHeight(#ROWS),
     })
     _rows = Widgets.CreateStatRows(_frame, ROWS)

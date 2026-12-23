@@ -12,6 +12,9 @@ Widgets.CONTENT_BOTTOM = 12
 Widgets.ROW_HEIGHT = 18
 Widgets.ROW_SPACING = 4
 
+local MIN_SCALE = 0.5
+local MAX_SCALE = 2
+
 local STAT_FONT = "Fonts\\FRIZQT__.TTF"
 local STAT_FONT_SIZE = 12
 
@@ -37,23 +40,16 @@ local function SaveWindowState(frame, options)
     state.X = xOfs
     state.Y = yOfs
 
-    if options.maxWidth then
-        state.Width = frame:GetWidth()
-    end
+    state.Scale = frame:GetScale()
 end
 
--- Height is never restored, it always comes from the window's content
 local function RestoreWindowState(frame, options)
     local state = LettuceTrackerCharacterDB[options.saveKey] or {}
-    local width = options.width
-
-    if options.maxWidth and state.Width then
-        width = math.max(options.width, math.min(state.Width, options.maxWidth))
-    end
-
     local point = state.Point or "CENTER"
 
-    frame:SetSize(width, options.height)
+    -- Offsets are measured in the window's own scale, so it has to be set as well
+    frame:SetScale(state.Scale or 1)
+    frame:SetSize(options.width, options.height)
     frame:ClearAllPoints()
     frame:SetPoint(point, UIParent, state.RelativePoint or point, state.X or 0, state.Y or 0)
 end
@@ -82,10 +78,26 @@ local function AddCloseButton(frame)
     end)
 end
 
-local function AddResizeButton(frame, options)
-    frame:SetResizable(true)
-    frame:SetResizeBounds(options.width, options.height, options.maxWidth, options.height)
+-- How far the cursor is along the window's diagonal, where 1 is the length of
+-- the diagonal at 100% scale. Moving the cursor by 0.1 scales the window by 10%
+local function GetCursorOnDiagonal(options)
+    local x, y = GetCursorPosition()
+    local uiScale = UIParent:GetEffectiveScale()
+    local width, height = options.width, options.height
 
+    -- y is flipped because dragging down makes the window bigger
+    return (x * width - y * height) / uiScale / (width * width + height * height)
+end
+
+-- Scales the window without moving its top left corner. left and top are the
+-- corner's position in UIParent's scale, anchor offsets are in the window's own
+local function SetScaleFromTopLeft(frame, scale, left, top)
+    frame:SetScale(scale)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / scale, top / scale)
+end
+
+local function AddScaleButton(frame, options)
     local button = CreateFrame("Button", nil, frame)
     button:SetSize(16, 16)
     button:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -94,20 +106,30 @@ local function AddResizeButton(frame, options)
     button:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     button:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
 
-    button:SetScript("OnMouseDown", function()
-        frame:StartSizing("BOTTOMRIGHT")
-    end)
-    button:SetScript("OnMouseUp", function()
-        frame:StopMovingOrSizing()
+    local function StopScaling()
+        button:SetScript("OnUpdate", nil)
         SaveWindowState(frame, options)
+    end
+
+    button:SetScript("OnMouseDown", function()
+        local startScale = frame:GetScale()
+        local startCursor = GetCursorOnDiagonal(options)
+        local left, top = frame:GetLeft() * startScale, frame:GetTop() * startScale
+
+        button:SetScript("OnUpdate", function()
+            local scale = startScale + GetCursorOnDiagonal(options) - startCursor
+            scale = math.max(MIN_SCALE, math.min(scale, MAX_SCALE))
+            SetScaleFromTopLeft(frame, scale, left, top)
+        end)
     end)
+    button:SetScript("OnMouseUp", StopScaling)
+    button:SetScript("OnHide", StopScaling) -- the window can close in the middle of a drag
 end
 
--- Creates a hidden, movable window that remembers its position.
+-- Creates a hidden, movable, scalable window that remembers its position and scale.
 --   name           global frame name
 --   saveKey        key in LettuceTrackerCharacterDB the window state is saved under
---   width          width, also the minimum width when resizable
---   maxWidth       optional, makes the width resizable up to this
+--   width          width at 100% scale
 --   contentHeight  height of everything between the title and the bottom edge
 --   title          title text
 --   alpha          optional background opacity
@@ -137,9 +159,7 @@ function Widgets.CreateWindow(options)
         AddCloseButton(frame)
     end
 
-    if options.maxWidth then
-        AddResizeButton(frame, options)
-    end
+    AddScaleButton(frame, options)
 
     -- Covers every way a window can open or close. Hooked, so template scripts still run
     frame:HookScript("OnShow", function(self)
@@ -277,7 +297,7 @@ function ListWindow:Create()
 
     local scrollBar = CreateFrame("Slider", options.scrollName .. "ScrollBar", scrollFrame, "HybridScrollBarTemplate")
     scrollBar:SetPoint("TOPLEFT", scrollFrame, "TOPRIGHT", -3, -16)
-    scrollBar:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMRIGHT", 1, 16)
+    scrollBar:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMRIGHT", 1, 28) -- leaves room for the scale button
 
     HybridScrollFrame_CreateButtons(scrollFrame, options.rowTemplate, 0, 0, "TOP", "TOP", 0, 0, "TOP", "BOTTOM")
 

@@ -39,6 +39,13 @@ local function CreateSimpleDropdown(parent, width, items, default, onSelect)
     UIDropDownMenu_SetWidth(dropdown, width)
 
     UIDropDownMenu_Initialize(dropdown, function(self, level)
+        -- The open menu is a frame shared by every dropdown and isn't part of our window.
+        -- Blizzard resets its scale right before calling this, so match the window here.
+        -- There is no level when this runs during creation, only when the menu opens
+        if level then
+            _G["DropDownList" .. level]:SetScale(dropdown:GetEffectiveScale())
+        end
+
         local info = UIDropDownMenu_CreateInfo()
 
         for _, value in ipairs(items) do

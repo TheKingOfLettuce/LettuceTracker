@@ -4,7 +4,8 @@ LettuceTrackerNS.Kills = {}
 
 local UNKNOWN_NAME = "Unknown"
 local UNKNOWN_LOCATION = "???"
-local UNKNOWN_NPC_ID = 0
+-- Hidden kills are stored per zone as prefix + zone name, real NPC IDs are always numbers
+local UNKNOWN_KEY_PREFIX = "Unknown-"
 
 -- [npcID] = name, only used on clients without the combat log (see OnPartyKill)
 local _npcNames = {}
@@ -157,7 +158,12 @@ function LettuceTrackerNS.Kills:OnPartyKill(attackerGUID, targetGUID)
         -- In PvP the hidden target could just as well be a player, which we never count
         local _, instanceType = IsInInstance()
         if instanceType ~= "pvp" and instanceType ~= "arena" then
-            LettuceTrackerNS.DB:AddKill(UNKNOWN_NPC_ID, UNKNOWN_NAME, UNKNOWN_LOCATION)
+            local zoneName = GetZoneText()
+            if not zoneName or zoneName == "" then
+                zoneName = UNKNOWN_LOCATION
+            end
+
+            LettuceTrackerNS.DB:AddKill(UNKNOWN_KEY_PREFIX .. zoneName, UNKNOWN_NAME, zoneName)
         end
         return
     end

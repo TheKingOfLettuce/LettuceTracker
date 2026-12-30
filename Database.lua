@@ -169,6 +169,18 @@ function LettuceTrackerNS.DB:RemoveStrayKillCopies(statTable)
     end
 end
 
+-- The stat table for the view picked in the main window's dropdown
+function LettuceTrackerNS.DB:GetSelectedView()
+    local view = LettuceTrackerCharacterDB.SettingsWindow.SelectView
+    if view == "Account" then
+        return LettuceTrackerDB
+    elseif view == "Session" then
+        return self.SessionDB
+    else
+        return LettuceTrackerCharacterDB
+    end
+end
+
 function LettuceTrackerNS.DB:ResetSessionDB()
     self.SessionDB = {}
     self:ApplyDefaults(self.SessionDB, DEFAULT_TABLE)
@@ -184,9 +196,9 @@ function LettuceTrackerNS.DB:AddGold(source, amount)
     self:AddGoldToTable(LettuceTrackerDB, source, amount)
     self:AddGoldToTable(self.SessionDB, source, amount)
 
-    LettuceTrackerNS.MainWindow:RefreshTotalGold()
-    LettuceTrackerNS.GoldWindow:RefreshTotalGold()
-    LettuceTrackerNS.GoldWindow:RefreshSource(source)
+    LettuceTrackerNS.MainWindow:RefreshTotal("Gold")
+    LettuceTrackerNS.GoldWindow:RefreshRow("Total")
+    LettuceTrackerNS.GoldWindow:RefreshRow(source)
 end
 
 function LettuceTrackerNS.DB:AddGoldToTable(statTable, source, amount)
@@ -205,7 +217,7 @@ function LettuceTrackerNS.DB:AddKill(npcID, npcName, locationName)
 
     self:AddEnemyInfoStaticData(npcID, npcName, locationName)
 
-    LettuceTrackerNS.MainWindow:RefreshTotalKills()
+    LettuceTrackerNS.MainWindow:RefreshTotal("Kills")
 end
 
 function LettuceTrackerNS.DB:AddKillToTable(statTable, npcID)
@@ -236,7 +248,7 @@ function LettuceTrackerNS.DB:AddLoot(itemID, quantity)
     self:AddLootToTable(LettuceTrackerDB, itemID, quantity)
     self:AddLootToTable(self.SessionDB, itemID, quantity)
 
-    LettuceTrackerNS.MainWindow:RefreshTotalItems()
+    LettuceTrackerNS.MainWindow:RefreshTotal("Loot")
 end
 
 function LettuceTrackerNS.DB:AddLootToTable(statTable, itemID, quantity)

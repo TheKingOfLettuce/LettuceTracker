@@ -65,12 +65,13 @@ function LettuceTrackerNS.Gold:OnMerchantClosed()
 end
 
 function LettuceTrackerNS.Gold:OnPlayerMoney()
+    local currentMoney = GetMoney()
+    local difference = currentMoney - _lastMoney
+    _lastMoney = currentMoney
+
     if not LettuceTrackerCharacterDB.SettingsWindow.TrackGold then
         return
     end
-    
-    local currentMoney = GetMoney()
-    local difference = currentMoney - _lastMoney
 
     if difference > 0 then
         if _goldSource == MAIL_SOURCE then
@@ -85,8 +86,6 @@ function LettuceTrackerNS.Gold:OnPlayerMoney()
             LettuceTrackerNS.DB:AddGold("Other", difference)
         end
     end
-
-    _lastMoney = currentMoney
 end
 
 function LettuceTrackerNS.Gold:OnMailShow()
